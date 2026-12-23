@@ -46,7 +46,7 @@ def main():
     dispatched = state.setdefault("dispatched", {})
     changed = False
 
-    for entry_index, entry in enumerate(entries):
+    for entry in entries:
         if not entry or not entry.get("enabled", True):
             continue
         stamp = str(entry.get("datetime_utc", "")).replace("Z", "+00:00")
@@ -59,7 +59,7 @@ def main():
             print(f"Skipping invalid datetime_utc: {stamp}", file=sys.stderr)
             continue
 
-        key_source = json.dumps({"index": entry_index, "entry": entry}, sort_keys=True)\n        key = hashlib.sha256(key_source.encode()).hexdigest()[:20]
+        key_source = json.dumps({"datetime_utc": stamp, "area": entry.get("area") or {}}, sort_keys=True)\n        key = hashlib.sha256(key_source.encode()).hexdigest()[:20]
         if key in dispatched:
             continue
         age = (now - due).total_seconds()
