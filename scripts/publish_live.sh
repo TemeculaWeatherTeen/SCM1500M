@@ -47,7 +47,7 @@ while true; do
   # separate, closed NetCDF file. Plot newly written files while WRF continues.
   mapfile -t wrfouts < <(find "$RUN/wrf" -maxdepth 1 -type f -name 'wrfout_d01_*' -mmin +0 2>/dev/null | sort)
   wrf_signature="${#wrfouts[@]}:$(printf '%s\n' "${wrfouts[@]}" | tail -n1)"
-  if [[ ${#wrfouts[@]} -gt 0 && "$wrf_signature" != "${LAST_WRF_SIGNATURE:-}" ]]; then
+  if (( finished == 0 )) && [[ ${#wrfouts[@]} -gt 0 && "$wrf_signature" != "${LAST_WRF_SIGNATURE:-}" ]]; then
     first_stamp="${wrfouts[0]##*wrfout_d01_}"
     first_hour="${first_stamp:0:13}"
     first_hour="${first_hour/_/ }"
