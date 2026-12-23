@@ -106,6 +106,9 @@ jobs:
           SOURCE: ${{ steps.center.outputs.SOURCE }}
           MAX_DBZ: ${{ steps.center.outputs.MAX_DBZ }}
         run: |
+          set -euo pipefail
+          GEOG_ROOT="$(realpath "$GEOG_ROOT")"
+          echo "Using WPS geography directory: $GEOG_ROOT"
           docker run --rm --ulimit stack=-1:-1 \
             -v "$PWD":/work -v "$GEOG_ROOT":/geog:ro \
             -e LAT -e LON -e HALF_WIDTH_MI -e SOURCE -e MAX_DBZ \
