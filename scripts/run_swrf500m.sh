@@ -9,7 +9,7 @@ LON=${LON:?LON is required}
 HALF_WIDTH_MI=${HALF_WIDTH_MI:-10}
 DX=500
 WIDTH_M=$(awk -v r="$HALF_WIDTH_MI" 'BEGIN {printf "%.0f", 2*r*1609.344}')
-E_WE=$(awk -v w="$WIDTH_M" -v dx="$DX" 'BEGIN {n=int((w+dx-1)/dx)+1; if (n%2==0)n++; print n}')
+E_WE=$(awk -v w="$WIDTH_M" -v dx="$DX" 'BEGIN {n=int(w/dx+0.5)+1; print (n<11 ? 11 : n)}')
 E_SN=$E_WE
 E_VERT=45
 TIME_STEP=3
@@ -32,7 +32,7 @@ export SF_SURFACE_PHYSICS NUM_SOIL_LAYERS SF_URBAN_PHYSICS GEOG_PATH
 
 [[ -d "$GEOG_PATH/topo_gmted2010_30s" ]] || die "WPS_GEOG data missing at $GEOG_PATH"
 [[ $HALF_WIDTH_MI =~ ^[0-9]+([.][0-9]+)?$ ]] || die "Invalid square half-width"
-awk -v r="$HALF_WIDTH_MI" 'BEGIN {exit !(r>=1 && r<=100)}' || die "Square half-width must be 1-100 miles"
+awk -v r="$HALF_WIDTH_MI" 'BEGIN {exit !(r>=2.5 && r<=20)}' || die "Square half-width must be 2.5-20 miles"
 
 RUN="$REPO/run"
 OUT="$REPO/out"
