@@ -1,6 +1,6 @@
 # SWRF500M
 
-SWRF500M is a storm-scale weather-modeling project intended to identify significant radar echoes and simulate selected areas at 500 m grid spacing.
+SWRF500M is an experimental 500 m storm-scale WRF workflow. It checks the MRMS CONUS merged-reflectivity composite, selects the single highest-reflectivity grid point when it reaches 50 dBZ, and runs a five-hour WRF forecast centered on that point. Scheduled entries can optionally override the center.
 
 ## Scheduler website
 
@@ -8,15 +8,35 @@ The scheduler interface is in [docs/index.html](docs/index.html). It supports an
 
 ### Enable GitHub Pages
 
-1. Open **Settings → Pages** in this repository.
-2. Under **Build and deployment**, choose **GitHub Actions** as the source.
-3. Open the **Actions** tab and run **Deploy scheduler website** (or push a change under `docs/`).
-4. Once deployment completes, open the Pages URL shown in the workflow's deployment environment.
+1. Open **Settings → Pages**.
+2. Set **Build and deployment → Source** to **GitHub Actions**.
+3. Run **Deploy scheduler website** in the Actions tab.
+4. Open the Pages URL shown by the deployment.
 
 ### Save schedule entries
 
-The page writes `config/schedule.yml` directly to the `main` branch using the GitHub Contents API. Create a fine-grained personal access token restricted to this repository with **Contents: Read and write**, then paste it into the page when saving. The page keeps the token in memory only; it does not store it in local storage or write it to the repository.
+The page writes `config/schedule.yml` to `main` using the GitHub Contents API. Create a fine-grained personal access token restricted to this repository with **Contents: Read and write**, then paste it into the page when saving. The page keeps the token in memory only; it does not store it in browser storage or write it to the repository.
 
-Each entry uses UTC. An optional area override specifies the center latitude/longitude and the square half-width in miles (center to each edge). Without an override, the intended automatic mode uses the strongest MRMS reflectivity in CONUS when it reaches the 50 dBZ threshold.
+Times are UTC. The optional square half-width is the distance from the center to each edge (10 miles means a 20-mile-wide square).
 
-**Important:** The website and schedule file are now in place, but scheduled entries do not launch forecasts yet. The polling/dispatch workflow and forecast workflow integration still need to be implemented. Do not treat a saved schedule as an active forecast until those workflows are added and tested.
+## Enable the model pipeline
+
+1. Run **build-wrf-image** in Actions. This compiles WRF 4.7.1 and WPS and publishes `ghcr.io/temeculaweatherteen/swrf500m:latest`. The first build is large and can take a long time.
+2. Ensure the package is available to Actions in this repository. The forecast workflow uses `packages: read`.
+3. Run **Deploy scheduler website** once if Pages has not been deployed yet.
+4. Run **schedule** manually once to verify it can read the schedule and dispatch permissions. Normal polling then runs every five minutes.
+
+## Workflow behavior
+
+- `.github/workflows/schedule.yml` polls every five minutes and dispatches due entries from `config/schedule.yml`.
+- `scripts/scheduler.py` records dispatched/expired entries in `state/dispatched.json` to avoid repeatedly launching the same schedule item. Entries more than ten minutes late are marked expired.
+- `.github/workflows/forecast.yml` accepts either an optional manual center or automatic MRMS detection.
+- `scripts/detect_mrms.py` downloads NOAA's latest `MergedReflectivityQCComposite` GRIB2 product, finds the maximum valid pixel inside the CONUS bounds, and requires at least 50 dBZ. It rejects stale MRMS data.
+- `scripts/run_swrf500m.sh` builds a per-run WPS geogrid around the selected center, obtains HRRR f00-f05 native and soil inputs, runs WPS, real.exe and wrf.exe, then generates composite-reflectivity frames.
+- The default domain is approximately 20 miles square at 500 m grid spacing (65 x 65 points). The five-hour output interval is five minutes.
+
+## Important scientific limitation
+
+MRMS currently selects the simulation center; it is **not yet assimilated** into WRF initial conditions. The first implementation initializes from the newest HRRR cycle with all required forecast files available. Therefore, it is an HRRR-initialized forecast centered on an observed MRMS echo, not a radar-analysis initialized storm reconstruction. Radar data assimilation, storm-motion-aware cycle selection, and operational validation remain future improvements.
+
+The workflow has been committed but has not yet completed a live GHCR image build or a successful end-to-end WRF run. Treat outputs as experimental until those tests pass.
