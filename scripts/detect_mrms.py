@@ -44,12 +44,26 @@ def main():
     else:
         age_minutes = None
 
+    # GRIB longitude conventions vary: some grids report western longitudes
+    # as positive degrees east (e.g. 235) instead of negative degrees west.
+    # Normalize every coordinate to [-180, 180) before applying the CONUS box.
+    lons = (np.asarray(lons, dtype=float) + 180.0) % 360.0 - 180.0
+    lats = np.asarray(lats, dtype=float)
+    valid_values = np.isfinite(values) & (values > -90.0) & (values < 100.0)
+
     # CONUS bounding box; excludes Alaska, Hawaii, Guam, Puerto Rico and oceans.
     conus = ((lats >= 24.0) & (lats <= 50.0) &
-             (lons >= -125.0) & (lons <= -66.0) &
-             np.isfinite(values) & (values > -90.0) & (values < 100.0))
+             (lons >= -125.0) & (lons <= -66.0) & valid_values)
     if not np.any(conus):
-        raise RuntimeError("MRMS grid contained no valid CONUS pixels")
+        raise RuntimeError(
+            "MRMS grid contained no valid CONUS pixels. "
+            f"Grid shape={values.shape}; "
+            f"latitude range={np.nanmin(lats):.3f}..{np.nanmax(lats):.3f}; "
+            f"normalized longitude range={np.nanmin(lons):.3f}..{np.nanmax(lons):.3f}; "
+            f"valid reflectivity pixels={int(valid_values.sum())}; "
+            f"reflectivity range among valid pixels="
+            f"{(float(np.nanmin(values[valid_values])), float(np.nanmax(values[valid_values]))) if np.any(valid_values) else 'none'}"
+        )
     masked = np.where(conus, values, -np.inf)
     iy, ix = np.unravel_index(np.argmax(masked), masked.shape)
     maximum = float(masked[iy, ix])
