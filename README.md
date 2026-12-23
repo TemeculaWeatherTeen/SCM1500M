@@ -30,13 +30,22 @@ Times are UTC. The optional square half-width is the distance from the center to
 
 - `.github/workflows/schedule.yml` polls every five minutes and dispatches due entries from `config/schedule.yml`.
 - `scripts/scheduler.py` records dispatched/expired entries in `state/dispatched.json` to avoid repeatedly launching the same schedule item. Entries more than ten minutes late are marked expired.
-- `.github/workflows/forecast.yml` accepts either an optional manual center or automatic MRMS detection.
+- `.github/workflows/forecast.yml` accepts either an optional manual center or automatic MRMS detection. It runs a live publisher alongside WRF and uploads the completed run as a GitHub Actions artifact.
 - `scripts/detect_mrms.py` downloads NOAA's latest `MergedReflectivityQCComposite` GRIB2 product, finds the maximum valid pixel inside the CONUS bounds, and requires at least 50 dBZ. It rejects stale MRMS data.
 - `scripts/run_swrf500m.sh` builds a per-run WPS geogrid around the selected center, obtains HRRR f00-f05 native and soil inputs, runs WPS, real.exe and wrf.exe, then generates composite-reflectivity frames.
+- `scripts/publish_live.sh` publishes progress, WRF logs, run metadata, and newly generated reflectivity frames to the `live` branch every two minutes (and immediately when the published content changes).
 - The default domain is approximately 20 miles square at 500 m grid spacing (65 x 65 points). The five-hour output interval is five minutes.
 
 ## Important scientific limitation
 
 MRMS currently selects the simulation center; it is **not yet assimilated** into WRF initial conditions. The first implementation initializes from the newest HRRR cycle with all required forecast files available. Therefore, it is an HRRR-initialized forecast centered on an observed MRMS echo, not a radar-analysis initialized storm reconstruction. Radar data assimilation, storm-motion-aware cycle selection, and operational validation remain future improvements.
 
-Forecast frames and raw WRF NetCDF files are uploaded as a GitHub Actions artifact named `swrf500m-forecast-N` (14-day retention).\n\nThe workflow has been committed but has not yet completed a live GHCR image build or a successful end-to-end WRF run. Treat outputs as experimental until those tests pass.
+## Live output
+
+Each forecast run force-updates the repository's `live` branch, just like SCWRF. The branch contains:
+
+- `status.json` with the current stage, approximate model progress, frame count, center, and update time.
+- `reflectivity/` with the composite-reflectivity PNGs, `frames.json`, and the frame viewer. Frames are generated as each completed WRF output file becomes available.
+- `run_metadata.json` and selected WRF logs under `logs/`.
+
+The root `index.html` is a lightweight live dashboard. The publisher refreshes the branch about every two minutes and performs a final update when the run ends. GitHub Actions also uploads raw WRF NetCDF files and forecast products as `swrf500m-forecast-N` artifacts (14-day retention). The workflow requires the default `GITHUB_TOKEN` to have repository Contents write permission; this is configured in the workflow's `permissions` block.\n\nThe workflow has been committed but has not yet completed a live GHCR image build or a successful end-to-end WRF run. Treat outputs as experimental until those tests pass.
