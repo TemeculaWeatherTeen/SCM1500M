@@ -1,0 +1,118 @@
+name: forecast
+
+on:
+  workflow_dispatch:
+    inputs:
+      scheduled_for_utc:
+        description: "Scheduled UTC time (informational)"
+        required: false
+        type: string
+      schedule_key:
+        description: "Scheduler idempotency key"
+        required: false
+        type: string
+      center_lat:
+        description: "Optional override center latitude; blank uses MRMS maximum"
+        required: false
+        type: string
+      center_lon:
+        description: "Optional override center longitude; blank uses MRMS maximum"
+        required: false
+        type: string
+      square_half_width_mi:
+        description: "Optional square half-width in miles (default 10)"
+        required: false
+        default: "10"
+        type: string
+
+concurrency:
+  group: swrf500m-forecast
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  detect-and-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate override or find strongest MRMS CONUS pixel
+        id: detect
+        env:
+          INPUT_LAT: ${{ inputs.center_lat }}
+          INPUT_LON: ${{ inputs.center_lon }}
+          INPUT_HALF_WIDTH: ${{ inputs.square_half_width_mi }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$INPUT_LAT" || -n "$INPUT_LON" ]]; then
+            [[ -n "$INPUT_LAT" && -n "$INPUT_LON" ]] || { echo "Both center latitude and longitude are required."; exit 1; }
+            python3 - "$INPUT_LAT" "$INPUT_LON" "$INPUT_HALF_WIDTH" <<'PY'
+          import sys
+          lat, lon, half = map(float, sys.argv[1:])
+          if not (-90 <= lat <= 90 and -180 <= lon <= 180 and 1 <= half <= 100):
+              raise SystemExit("Invalid center coordinates or square half-width.")
+          with open("center.env","w") as f:
+              f.write(f"LAT={lat}\nLON={lon}\nHALF_WIDTH_MI={half}\nSOURCE=manual-override\n")
+          PY
+          else
+            sudo apt-get update
+            sudo apt-get install -y python3-pygrib python3-numpy
+            /usr/bin/python3 scripts/detect_mrms.py --threshold 50 --out mrms_detection.json
+            python3 - <<'PY'
+          import json
+          d=json.load(open("mrms_detection.json"))
+          with open("center.env","w") as f:
+              f.write(f"LAT={d['latitude']}\nLON={d['longitude']}\nHALF_WIDTH_MI=10\nSOURCE=MRMS\nMAX_DBZ={d['max_dbz']}\n")
+          PY
+          fi
+          cat center.env >> "$GITHUB_OUTPUT"
+      - name: Upload detection result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mrms-detection
+          path: mrms_detection.json
+          if-no-files-found: ignore
+      - name: Read center parameters
+        id: center
+        run: |
+          cat center.env >> "$GITHUB_OUTPUT"
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Pull SWRF500M WRF image
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/swrf500m:latest
+      - name: Download WPS geographical data
+        run: |
+          mkdir -p geog
+          curl -fL --retry 5 --retry-delay 10 https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_high_res_mandatory.tar.gz | tar -xz -C geog
+          topo=$(find geog -maxdepth 4 -type d -name topo_gmted2010_30s | head -n1)
+          test -n "$topo" || { echo "WPS_GEOG extraction did not contain topo_gmted2010_30s"; exit 1; }
+          echo "GEOG_ROOT=$(dirname "$topo")" >> "$GITHUB_ENV"
+      - name: Run 500 m, five-hour WRF simulation
+        env:
+          LAT: ${{ steps.center.outputs.LAT }}
+          LON: ${{ steps.center.outputs.LON }}
+          HALF_WIDTH_MI: ${{ steps.center.outputs.HALF_WIDTH_MI }}
+          SOURCE: ${{ steps.center.outputs.SOURCE }}
+          MAX_DBZ: ${{ steps.center.outputs.MAX_DBZ }}
+        run: |
+          docker run --rm --ulimit stack=-1:-1 \
+            -v "$PWD":/work -v "$GEOG_ROOT":/geog:ro \
+            -e LAT -e LON -e HALF_WIDTH_MI -e SOURCE -e MAX_DBZ \
+            ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/swrf500m:latest \
+            bash /work/scripts/run_swrf500m.sh
+      - name: Upload forecast output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swrf500m-forecast-${{ github.run_number }}
+          path: out/
+          retention-days: 14
+          if-no-files-found: ignore
