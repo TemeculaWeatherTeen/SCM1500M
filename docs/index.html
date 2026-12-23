@@ -154,7 +154,7 @@ button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap
      const response=await fetch(url,{method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)});
      const result=await response.json();
      if(!response.ok)throw new Error(result.message||"GitHub save failed ("+response.status+").");
-     message("Saved successfully. Commit: "+result.commit.sha.slice(0,7)+"\nThe schedule file is now in config/schedule.yml. The polling workflow still needs to be installed and enabled before entries trigger forecasts.","ok");
+     message("Saved successfully. Commit: "+result.commit.sha.slice(0,7)+"\nThe schedule file is now in config/schedule.yml. The five-minute polling workflow will dispatch enabled entries automatically.","ok");
    }catch(e){message(e.message,"error")}
    finally{save.disabled=false}
  }
