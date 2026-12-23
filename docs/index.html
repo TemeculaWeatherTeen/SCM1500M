@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SWRF500M Scheduler</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111c2e;--line:#26364d;--text:#e8eef7;--muted:#9aabc1;--accent:#54a6ff;--danger:#ff7373}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:920px;margin:36px auto;padding:0 18px 48px}h1{font-size:27px;margin:0 0 5px}.sub{color:var(--muted);margin:0 0 24px}
+.panel,.entry{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}
+.entry-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.entry-head strong{font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+label{display:block;color:var(--muted);font-size:13px;margin-bottom:5px}
+input{width:100%;background:#0b1423;border:1px solid #34465f;border-radius:7px;color:var(--text);padding:10px;font:inherit}
+input:focus{outline:2px solid #438fe0;border-color:transparent}
+button{border:1px solid #3a5270;background:#1a2c44;color:var(--text);padding:9px 13px;border-radius:8px;font:inherit;cursor:pointer}
+button.primary{background:#1769b2;border-color:#287fc9}button.remove{color:#ff9a9a;border-color:#75404a;background:#2a1821}
+button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+.check{display:flex;align-items:center;gap:9px;margin:14px 0;color:var(--text)}.check input{width:auto}
+.override{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.hidden{display:none}
+.note{font-size:13px;color:var(--muted)}#status{margin-top:14px;min-height:24px;white-space:pre-wrap}#status.error{color:var(--danger)}#status.ok{color:#7ed6a2}
+@media(max-width:620px){.grid{grid-template-columns:1fr}main{margin-top:22px}.panel,.entry{padding:14px}}
+</style>
+</head>
+<body>
+<main>
+<h1>SWRF500M Scheduler</h1>
+<p class="sub">Create UTC forecast schedule entries and optionally override the MRMS-detected storm location.</p>
+<section class="panel">
+<h2 style="font-size:17px;margin:0 0 8px">Repository access</h2>
+<p class="note">A GitHub fine-grained personal access token is required to save directly to this repository. Limit it to <b>TemeculaWeatherTeen/SWRF500M</b> with <b>Contents: Read and write</b>. The token is used only in this page's memory and is not saved in browser storage.</p>
+<label for="token">GitHub token</label>
+<input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
+</section>
+<section id="entries"></section>
+<div class="actions">
+<button id="add" type="button">＋ Add schedule entry</button>
+<button id="save" class="primary" type="button">Save schedule to GitHub</button>
+</div>
+<p class="note">Times are entered in UTC. An area override uses latitude/longitude and the square's half-width (distance from its center to each edge); without an override, the forecast uses the MRMS 50 dBZ CONUS maximum.</p>
+<div id="status" role="status" aria-live="polite"></div>
+</main>
+<template id="entry-template">
+<article class="entry">
+<div class="entry-head"><strong class="entry-title">Schedule entry</strong><button class="remove" type="button">Remove</button></div>
+<div class="grid">
+<div><label>Date (UTC)</label><input class="date" type="date" required></div>
+<div><label>Time (UTC)</label><input class="time" type="time" required></div>
+</div>
+<label class="check"><input class="enabled" type="checkbox" checked> Enable this entry</label>
+<div class="override">
+<label class="check"><input class="has-override" type="checkbox"> Override MRMS storm location for this run</label>
+<div class="override-fields grid hidden">
+<div><label>Center latitude</label><input class="lat" type="number" min="-90" max="90" step="any" placeholder="e.g. 33.4936"></div>
+<div><label>Center longitude</label><input class="lon" type="number" min="-180" max="180" step="any" placeholder="e.g. -117.1484"></div>
+<div><label>Square half-width (miles)</label><input class="radius" type="number" min="1" max="100" step="any" value="10"></div>
+</div>
+</div>
+</article>
+</template>
+<script>
+(() => {
+ const owner="TemeculaWeatherTeen", repo="SWRF500M", branch="main", path="config/schedule.yml";
+ const entries=document.getElementById("entries"), template=document.getElementById("entry-template");
+ const status=document.getElementById("status"), save=document.getElementById("save");
+ function message(text,kind=""){status.textContent=text;status.className=kind}
+ function addEntry(data={}) {
+   const node=template.content.firstElementChild.cloneNode(true);
+   node.querySelector(".date").value=data.date||"";
+   node.querySelector(".time").value=data.time||"";
+   node.querySelector(".enabled").checked=data.enabled!==false;
+   const has=!!data.area;
+   node.querySelector(".has-override").checked=has;
+   node.querySelector(".override-fields").classList.toggle("hidden",!has);
+   if(has){node.querySelector(".lat").value=data.area.center_lat??"";node.querySelector(".lon").value=data.area.center_lon??"";node.querySelector(".radius").value=data.area.square_half_width_mi??10;}
+   node.querySelector(".has-override").addEventListener("change",e=>node.querySelector(".override-fields").classList.toggle("hidden",!e.target.checked));
+   node.querySelector(".remove").addEventListener("click",()=>{node.remove();renumber()});
+   ["date","time","enabled","has-override","lat","lon","radius"].forEach(c=>node.querySelector("."+c).addEventListener("input",()=>message("Unsaved changes.","")));
+   entries.appendChild(node);renumber();
+ }
+ function renumber(){[...entries.children].forEach((n,i)=>n.querySelector(".entry-title").textContent="Schedule entry "+(i+1))}
+ function collect(){
+   const result=[];
+   for(const n of entries.children){
+     const date=n.querySelector(".date").value,time=n.querySelector(".time").value;
+     if(!date||!time)throw new Error("Every entry needs both a UTC date and time.");
+     const item={datetime_utc:date+"T"+time+":00Z",enabled:n.querySelector(".enabled").checked};
+     if(n.querySelector(".has-override").checked){
+       const lat=Number(n.querySelector(".lat").value),lon=Number(n.querySelector(".lon").value),radius=Number(n.querySelector(".radius").value);
+       if(!n.querySelector(".lat").value||!n.querySelector(".lon").value||!n.querySelector(".radius").value||!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180||radius<=0)throw new Error("Check the latitude, longitude, and positive square half-width for each area override.");
+       item.area={center_lat:lat,center_lon:lon,square_half_width_mi:radius};
+     }
+     result.push(item);
+   }
+   if(!result.length)throw new Error("Add at least one schedule entry before saving.");
+   result.sort((a,b)=>a.datetime_utc.localeCompare(b.datetime_utc));
+   return result;
+ }
+ function yaml(items){
+   const lines=["# SWRF500M scheduled forecast entries","timezone: UTC","entries:"];
+   for(const x of items){
+     lines.push("  - datetime_utc: \""+x.datetime_utc+"\"","    enabled: "+(x.enabled?"true":"false"));
+     if(x.area){lines.push("    area:","      center_lat: "+x.area.center_lat,"      center_lon: "+x.area.center_lon,"      square_half_width_mi: "+x.area.square_half_width_mi);}
+   }
+   return lines.join("\n")+"\n";
+ }
+ async function saveSchedule(){
+   const token=document.getElementById("token").value.trim();
+   if(!token){message("Enter a GitHub token first.","error");return}
+   let content;try{content=yaml(collect())}catch(e){message(e.message,"error");return}
+   save.disabled=true;message("Saving config/schedule.yml…");
+   try{
+     const url="https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path;
+     const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
+     let sha;
+     const existing=await fetch(url+"?ref="+branch,{headers});
+     if(existing.ok){const f=await existing.json();sha=f.sha}
+     else if(existing.status!==404)throw new Error("Could not read existing schedule ("+existing.status+"). Check token access.");
+     const body={message:"Update SWRF500M forecast schedule",content:btoa(unescape(encodeURIComponent(content))),branch};
+     if(sha)body.sha=sha;
+     const response=await fetch(url,{method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)});
+     const result=await response.json();
+     if(!response.ok)throw new Error(result.message||"GitHub save failed ("+response.status+").");
+     message("Saved successfully. Commit: "+result.commit.sha.slice(0,7)+"\nThe schedule file is now in config/schedule.yml. The polling workflow still needs to be installed and enabled before entries trigger forecasts.","ok");
+   }catch(e){message(e.message,"error")}
+   finally{save.disabled=false}
+ }
+ document.getElementById("add").addEventListener("click",()=>addEntry());
+ save.addEventListener("click",saveSchedule);
+ addEntry();
+})();
+</script>
+</body>
+</html>
