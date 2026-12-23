@@ -39,4 +39,4 @@ Times are UTC. The optional square half-width is the distance from the center to
 
 MRMS currently selects the simulation center; it is **not yet assimilated** into WRF initial conditions. The first implementation initializes from the newest HRRR cycle with all required forecast files available. Therefore, it is an HRRR-initialized forecast centered on an observed MRMS echo, not a radar-analysis initialized storm reconstruction. Radar data assimilation, storm-motion-aware cycle selection, and operational validation remain future improvements.
 
-The workflow has been committed but has not yet completed a live GHCR image build or a successful end-to-end WRF run. Treat outputs as experimental until those tests pass.
+Forecast frames and raw WRF NetCDF files are uploaded as a GitHub Actions artifact named `swrf500m-forecast-N` (14-day retention).\n\nThe workflow has been committed but has not yet completed a live GHCR image build or a successful end-to-end WRF run. Treat outputs as experimental until those tests pass.
