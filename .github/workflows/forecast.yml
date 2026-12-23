@@ -52,8 +52,8 @@ jobs:
             python3 - "$INPUT_LAT" "$INPUT_LON" "$INPUT_HALF_WIDTH" <<'PY'
           import sys
           lat, lon, half = map(float, sys.argv[1:])
-          if not (-90 <= lat <= 90 and -180 <= lon <= 180 and 1 <= half <= 100):
-              raise SystemExit("Invalid center coordinates or square half-width.")
+          if not (-90 <= lat <= 90 and -180 <= lon <= 180 and 2.5 <= half <= 20):
+              raise SystemExit("Invalid center coordinates or square half-width (2.5-20 mi).")
           with open("center.env","w") as f:
               f.write(f"LAT={lat}\nLON={lon}\nHALF_WIDTH_MI={half}\nSOURCE=manual-override\n")
           PY
