@@ -1,0 +1,4 @@
+# SWRF500M scheduled forecast entries
+# Times are UTC. The web interface writes entries in this format.
+timezone: UTC
+entries: []
