@@ -4,8 +4,6 @@ import argparse
 import datetime as dt
 import gzip
 import json
-import math
-import os
 import tempfile
 import urllib.request
 
@@ -33,8 +31,19 @@ def main():
             grb = grbs.message(1)
             values = np.asarray(np.ma.filled(grb.values, np.nan), dtype=float)
             lats, lons = grb.latlons()
+            valid_time = getattr(grb, "validDate", None)
         finally:
             grbs.close()
+
+    if valid_time is not None:
+        if valid_time.tzinfo is None:
+            valid_time = valid_time.replace(tzinfo=dt.timezone.utc)
+        age_minutes = (dt.datetime.now(dt.timezone.utc) - valid_time).total_seconds() / 60.0
+        if age_minutes > 20 or age_minutes < -2:
+            raise RuntimeError(f"Latest MRMS composite is stale or future-dated ({age_minutes:.1f} minutes old)")
+    else:
+        age_minutes = None
+
     # CONUS bounding box; excludes Alaska, Hawaii, Guam, Puerto Rico and oceans.
     conus = ((lats >= 24.0) & (lats <= 50.0) &
              (lons >= -125.0) & (lons <= -66.0) &
@@ -47,7 +56,9 @@ def main():
     result = {
         "source": URL,
         "product": "MRMS_MergedReflectivityQCComposite",
-        "checked_utc": dt.datetime.now(dt.timezone.utc).isoformat(),\n        "valid_time_utc": valid_time.isoformat() + "Z" if valid_time else None,\n        "age_minutes": round(age_minutes, 1) if age_minutes is not None else None,
+        "checked_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "valid_time_utc": valid_time.isoformat() if valid_time else None,
+        "age_minutes": round(age_minutes, 1) if age_minutes is not None else None,
         "max_dbz": round(maximum, 2),
         "latitude": round(float(lats[iy, ix]), 5),
         "longitude": round(float(lons[iy, ix]), 5),
