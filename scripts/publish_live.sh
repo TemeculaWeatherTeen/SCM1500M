@@ -27,14 +27,14 @@ while true; do
       stage="Running model"
       start_epoch=""
       latest_epoch=""
-      start_stamp=$(grep -oE 'YYYY-MM-DD_[0-9:]{8}' "$RUN/wrf/namelist.input" 2>/dev/null | head -n1 || true)
+      first_wrfout=$(find "$RUN/wrf" -maxdepth 1 -type f -name 'wrfout_d01_*' | sort | head -n1)
+      start_stamp="${first_wrfout##*wrfout_d01_}"
       latest_stamp=$(grep 'Timing for main' "$log" | tail -n1 | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9:]{8}' | tail -n1 || true)
-      end_stamp=$(grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9:]{8}' "$RUN/wrf/namelist.input" 2>/dev/null | tail -n1 || true)
-      if [[ -n "$latest_stamp" && -n "$start_stamp" && -n "$end_stamp" ]]; then
+      if [[ -n "$latest_stamp" && -n "$start_stamp" ]]; then
         start_epoch=$(date -u -d "${start_stamp/_/ }" +%s 2>/dev/null || true)
         latest_epoch=$(date -u -d "${latest_stamp/_/ }" +%s 2>/dev/null || true)
-        end_epoch=$(date -u -d "${end_stamp/_/ }" +%s 2>/dev/null || true)
-        if [[ -n "$start_epoch" && -n "$latest_epoch" && -n "$end_epoch" ]] && (( end_epoch > start_epoch )); then
+        if [[ -n "$start_epoch" && -n "$latest_epoch" ]]; then
+          end_epoch=$((start_epoch+5*3600))
           pct=$(( (latest_epoch-start_epoch)*100/(end_epoch-start_epoch) ))
           (( pct < 0 )) && pct=0
           (( pct > 99 )) && pct=99
