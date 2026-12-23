@@ -46,10 +46,12 @@ while true; do
   # frames_per_outfile=1 means each completed WRF history time is a
   # separate, closed NetCDF file. Plot newly written files while WRF continues.
   mapfile -t wrfouts < <(find "$RUN/wrf" -maxdepth 1 -type f -name 'wrfout_d01_*' -mmin +0 2>/dev/null | sort)
-  wrf_signature="${#wrfouts[@]}:$(printf '%s\\n' "${wrfouts[@]}" | tail -n1)"
+  wrf_signature="${#wrfouts[@]}:$(printf '%s\n' "${wrfouts[@]}" | tail -n1)"
   if [[ ${#wrfouts[@]} -gt 0 && "$wrf_signature" != "${LAST_WRF_SIGNATURE:-}" ]]; then
     first_stamp="${wrfouts[0]##*wrfout_d01_}"
-    cycle=$(date -u -d "${first_stamp:0:13}" +%Y%m%d%H 2>/dev/null || true)
+    first_hour="${first_stamp:0:13}"
+    first_hour="${first_hour/_/ }"
+    cycle=$(date -u -d "$first_hour" +%Y%m%d%H 2>/dev/null || true)
     if [[ -n "$cycle" && -n "$lat" && -n "$lon" ]]; then
       container_files=()
       for f in "${wrfouts[@]}"; do container_files+=("/work/run/wrf/${f##*/}"); done
