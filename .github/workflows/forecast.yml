@@ -62,7 +62,7 @@ jobs:
             sudo apt-get install -y python3-numpy python3-venv python3-dev build-essential libeccodes-dev libopenjp2-7-dev
             python3 -m venv --system-site-packages .venv
             .venv/bin/python -m pip install --upgrade pip setuptools wheel
-            .venv/bin/python -m pip install pygrib
+            .venv/bin/python -m pip install pygrib global-land-mask
             .venv/bin/python scripts/detect_mrms.py --threshold 50 --out mrms_detection.json
             python3 - <<'PY'
           import json
