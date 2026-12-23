@@ -59,8 +59,11 @@ jobs:
           PY
           else
             sudo apt-get update
-            sudo apt-get install -y python3-pygrib python3-numpy
-            /usr/bin/python3 scripts/detect_mrms.py --threshold 50 --out mrms_detection.json
+            sudo apt-get install -y python3-numpy python3-venv python3-dev build-essential libeccodes-dev libopenjp2-7-dev
+            python3 -m venv --system-site-packages .venv
+            .venv/bin/python -m pip install --upgrade pip setuptools wheel
+            .venv/bin/python -m pip install pygrib
+            .venv/bin/python scripts/detect_mrms.py --threshold 50 --out mrms_detection.json
             python3 - <<'PY'
           import json
           d=json.load(open("mrms_detection.json"))
