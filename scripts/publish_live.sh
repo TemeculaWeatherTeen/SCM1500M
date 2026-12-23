@@ -43,6 +43,25 @@ while true; do
     fi
   fi
 
+  # frames_per_outfile=1 means each completed WRF history time is a
+  # separate, closed NetCDF file. Plot newly written files while WRF continues.
+  mapfile -t wrfouts < <(find "$RUN/wrf" -maxdepth 1 -type f -name 'wrfout_d01_*' -mmin +0 2>/dev/null | sort)
+  wrf_signature="${#wrfouts[@]}:$(printf '%s\\n' "${wrfouts[@]}" | tail -n1)"
+  if [[ ${#wrfouts[@]} -gt 0 && "$wrf_signature" != "${LAST_WRF_SIGNATURE:-}" ]]; then
+    first_stamp="${wrfouts[0]##*wrfout_d01_}"
+    cycle=$(date -u -d "${first_stamp:0:13}" +%Y%m%d%H 2>/dev/null || true)
+    if [[ -n "$cycle" && -n "$lat" && -n "$lon" ]]; then
+      container_files=()
+      for f in "${wrfouts[@]}"; do container_files+=("/work/run/wrf/${f##*/}"); done
+      image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/swrf500m:latest"
+      docker run --rm --cpu-shares 128 --user "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp \
+        -v "$ROOT":/work "$image" python3 /work/scripts/plot_reflectivity.py \
+        "${container_files[@]}" --out /work/out/reflectivity --cycle "$cycle" \
+        --lat "$lat" --lon "$lon" --dx 500 || echo "Live reflectivity plotting will retry on the next poll"
+      LAST_WRF_SIGNATURE="$wrf_signature"
+    fi
+  fi
+
   if [[ -d "$OUT/reflectivity" ]]; then
     frames=$(find "$OUT/reflectivity" -maxdepth 1 -type f -name 'refl_*.png' 2>/dev/null | wc -l | tr -d ' ')
   fi
