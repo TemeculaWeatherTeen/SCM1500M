@@ -63,7 +63,7 @@ button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap
 (() => {
  const owner="TemeculaWeatherTeen", repo="SWRF500M", branch="main", path="config/schedule.yml";
  const entries=document.getElementById("entries"), template=document.getElementById("entry-template");
- const status=document.getElementById("status"), save=document.getElementById("save");
+ const status=document.getElementById("status"), save=document.getElementById("save");\n const loadButton=document.getElementById("load");
  function message(text,kind=""){status.textContent=text;status.className=kind}
  function addEntry(data={}) {
    const node=template.content.firstElementChild.cloneNode(true);
@@ -79,7 +79,38 @@ button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap
    ["date","time","enabled","has-override","lat","lon","radius"].forEach(c=>node.querySelector("."+c).addEventListener("input",()=>message("Unsaved changes.","")));
    entries.appendChild(node);renumber();
  }
- function renumber(){[...entries.children].forEach((n,i)=>n.querySelector(".entry-title").textContent="Schedule entry "+(i+1))}
+ function renumber(){[...entries.children].forEach((n,i)=>n.querySelector(".entry-title").textContent="Schedule entry "+(i+1))}\n async function loadSchedule(){
+   loadButton.disabled=true;message("Loading saved schedule from GitHub…");
+   try{
+     const url="https://api.github.com/repos/"+owner+"/"+repo+"/contents/"+path+"?ref="+branch;
+     const response=await fetch(url,{headers:{"Accept":"application/vnd.github+json"}});
+     if(!response.ok)throw new Error("Could not load schedule ("+response.status+").");
+     const file=await response.json();
+     const text=new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\\s/g,"")),c=>c.charCodeAt(0)));
+     const items=[];let item=null;
+     for(const line of text.split(/\\r?\\n/)){
+       let m;
+       if((m=line.match(/^  - datetime_utc: "([^"]+)"/))){
+         if(item)items.push(item);
+         const parts=m[1].replace("Z","").split("T");
+         item={date:parts[0],time:(parts[1]||"00:00:00").slice(0,5),enabled:true};
+       }else if(item&&(m=line.match(/^    enabled: (true|false)/))){
+         item.enabled=m[1]==="true";
+       }else if(item&&(m=line.match(/^      center_lat: ([-0-9.]+)/))){
+         item.area=item.area||{};item.area.center_lat=Number(m[1]);
+       }else if(item&&(m=line.match(/^      center_lon: ([-0-9.]+)/))){
+         item.area=item.area||{};item.area.center_lon=Number(m[1]);
+       }else if(item&&(m=line.match(/^      square_half_width_mi: ([-0-9.]+)/))){
+         item.area=item.area||{};item.area.square_half_width_mi=Number(m[1]);
+       }
+     }
+     if(item)items.push(item);
+     entries.replaceChildren();
+     if(items.length)items.forEach(addEntry);else addEntry();
+     message("Loaded "+items.length+" saved schedule entr"+(items.length===1?"y.":"ies."),"ok");
+   }catch(e){message(e.message,"error")}
+   finally{loadButton.disabled=false}
+ }
  function collect(){
    const result=[];
    for(const n of entries.children){
