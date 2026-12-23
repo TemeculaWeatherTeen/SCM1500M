@@ -59,7 +59,8 @@ def main():
             print(f"Skipping invalid datetime_utc: {stamp}", file=sys.stderr)
             continue
 
-        key_source = json.dumps({"datetime_utc": stamp, "area": entry.get("area") or {}}, sort_keys=True)\n        key = hashlib.sha256(key_source.encode()).hexdigest()[:20]
+        key_source = json.dumps({"datetime_utc": stamp, "area": entry.get("area") or {}}, sort_keys=True)
+        key = hashlib.sha256(key_source.encode()).hexdigest()[:20]
         if key in dispatched:
             continue
         age = (now - due).total_seconds()
