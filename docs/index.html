@@ -35,7 +35,7 @@ button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap
 </section>
 <section id="entries"></section>
 <div class="actions">
-<button id="add" type="button">＋ Add schedule entry</button>
+<button id="add" type="button">＋ Add schedule entry</button>\n<button id="load" type="button">Reload saved schedule</button>
 <button id="save" class="primary" type="button">Save schedule to GitHub</button>
 </div>
 <p class="note">Times are entered in UTC. An area override uses latitude/longitude and the square's half-width (distance from its center to each edge); without an override, the forecast uses the MRMS 50 dBZ CONUS maximum.</p>
@@ -86,9 +86,9 @@ button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap
      const response=await fetch(url,{headers:{"Accept":"application/vnd.github+json"}});
      if(!response.ok)throw new Error("Could not load schedule ("+response.status+").");
      const file=await response.json();
-     const text=new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\\s/g,"")),c=>c.charCodeAt(0)));
+     const text=new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g,"")),c=>c.charCodeAt(0)));
      const items=[];let item=null;
-     for(const line of text.split(/\\r?\\n/)){
+     for(const line of text.split(/\r?\n/)){
        let m;
        if((m=line.match(/^  - datetime_utc: "([^"]+)"/))){
          if(item)items.push(item);
