@@ -19,6 +19,17 @@ jobs:
           python-version: "3.12"
       - name: Python syntax
         run: python -m py_compile scripts/*.py
+      - name: Scheduler JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("docs/index.html").read_text()
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert scripts, "No scheduler JavaScript found"
+          Path("/tmp/scheduler.js").write_text("\\n".join(scripts))
+          PY
+          node --check /tmp/scheduler.js
       - name: Shell syntax
         run: bash -n scripts/lib.sh scripts/run_swrf500m.sh
       - name: Validate schedule YAML
