@@ -31,7 +31,7 @@ def main():
         grbs = pygrib.open(tmp.name)
         try:
             grb = grbs.message(1)
-            values = np.asarray(grb.values, dtype=float)
+            values = np.asarray(np.ma.filled(grb.values, np.nan), dtype=float)
             lats, lons = grb.latlons()
         finally:
             grbs.close()
@@ -47,7 +47,7 @@ def main():
     result = {
         "source": URL,
         "product": "MRMS_MergedReflectivityQCComposite",
-        "checked_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "checked_utc": dt.datetime.now(dt.timezone.utc).isoformat(),\n        "valid_time_utc": valid_time.isoformat() + "Z" if valid_time else None,\n        "age_minutes": round(age_minutes, 1) if age_minutes is not None else None,
         "max_dbz": round(maximum, 2),
         "latitude": round(float(lats[iy, ix]), 5),
         "longitude": round(float(lons[iy, ix]), 5),
