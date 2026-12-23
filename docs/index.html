@@ -159,8 +159,9 @@ button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap
    finally{save.disabled=false}
  }
  document.getElementById("add").addEventListener("click",()=>addEntry());
+ loadButton.addEventListener("click",loadSchedule);
  save.addEventListener("click",saveSchedule);
- addEntry();
+ loadSchedule();
 })();
 </script>
 </body>
