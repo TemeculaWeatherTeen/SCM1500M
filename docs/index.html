@@ -54,7 +54,7 @@ button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap
 <div class="override-fields grid hidden">
 <div><label>Center latitude</label><input class="lat" type="number" min="-90" max="90" step="any" placeholder="e.g. 33.4936"></div>
 <div><label>Center longitude</label><input class="lon" type="number" min="-180" max="180" step="any" placeholder="e.g. -117.1484"></div>
-<div><label>Square half-width (miles)</label><input class="radius" type="number" min="1" max="100" step="any" value="10"></div>
+<div><label>Square half-width (miles)</label><input class="radius" type="number" min="2.5" max="20" step="any" value="10"></div>
 </div>
 </div>
 </article>
@@ -88,7 +88,7 @@ button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap
      const item={datetime_utc:date+"T"+time+":00Z",enabled:n.querySelector(".enabled").checked};
      if(n.querySelector(".has-override").checked){
        const lat=Number(n.querySelector(".lat").value),lon=Number(n.querySelector(".lon").value),radius=Number(n.querySelector(".radius").value);
-       if(!n.querySelector(".lat").value||!n.querySelector(".lon").value||!n.querySelector(".radius").value||!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180||radius<=0)throw new Error("Check the latitude, longitude, and positive square half-width for each area override.");
+       if(!n.querySelector(".lat").value||!n.querySelector(".lon").value||!n.querySelector(".radius").value||!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180||radius<2.5||radius>20)throw new Error("Check the latitude, longitude, and square half-width between 2.5 and 20 miles for each area override.");
        item.area={center_lat:lat,center_lon:lon,square_half_width_mi:radius};
      }
      result.push(item);
