@@ -9,6 +9,7 @@ import urllib.request
 
 import numpy as np
 import pygrib
+from global_land_mask import globe
 
 URL = "https://mrms.ncep.noaa.gov/2D/MergedReflectivityQCComposite/MRMS_MergedReflectivityQCComposite.latest.grib2.gz"
 
@@ -51,16 +52,23 @@ def main():
     lats = np.asarray(lats, dtype=float)
     valid_values = np.isfinite(values) & (values > -90.0) & (values < 100.0)
 
-    # CONUS bounding box; excludes Alaska, Hawaii, Guam, Puerto Rico and oceans.
-    conus = ((lats >= 24.0) & (lats <= 50.0) &
-             (lons >= -125.0) & (lons <= -66.0) & valid_values)
+    # CONUS bounds plus a high-resolution global land mask. This prevents
+    # offshore Atlantic/Pacific echoes from becoming the model center.
+    conus_bounds = ((lats >= 24.0) & (lats <= 50.0) &
+                    (lons >= -125.0) & (lons <= -66.0))
+    candidate = conus_bounds & valid_values
+    land = np.zeros(values.shape, dtype=bool)
+    if np.any(candidate):
+        land[candidate] = globe.is_land(lats[candidate], lons[candidate])
+    conus = candidate & land
     if not np.any(conus):
         raise RuntimeError(
-            "MRMS grid contained no valid CONUS pixels. "
+            "MRMS grid contained no valid CONUS land pixels. "
             f"Grid shape={values.shape}; "
             f"latitude range={np.nanmin(lats):.3f}..{np.nanmax(lats):.3f}; "
             f"normalized longitude range={np.nanmin(lons):.3f}..{np.nanmax(lons):.3f}; "
             f"valid reflectivity pixels={int(valid_values.sum())}; "
+            f"valid land reflectivity pixels={int(conus.sum())}; "
             f"reflectivity range among valid pixels="
             f"{(float(np.nanmin(values[valid_values])), float(np.nanmax(values[valid_values]))) if np.any(valid_values) else 'none'}"
         )
