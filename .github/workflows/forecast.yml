@@ -105,7 +105,6 @@ jobs:
           HALF_WIDTH_MI: ${{ steps.center.outputs.HALF_WIDTH_MI }}
           SOURCE: ${{ steps.center.outputs.SOURCE }}
           MAX_DBZ: ${{ steps.center.outputs.MAX_DBZ }}
-        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
