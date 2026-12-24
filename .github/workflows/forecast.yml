@@ -20,13 +20,13 @@ on:
         required: false
         type: string
       square_half_width_mi:
-        description: "Optional square half-width in miles (default 10)"
+        description: "Unused by CM1 (domain is fixed at 60 km)"
         required: false
         default: "10"
         type: string
 
 concurrency:
-  group: swrf500m-forecast
+  group: scm1500m-forecast
   cancel-in-progress: false
 
 permissions:
@@ -87,18 +87,11 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
           df -h /
-      - name: Pull SWRF500M WRF image
+      - name: Pull SCM1500M CM1 image
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/swrf500m:latest
-      - name: Download WPS geographical data
-        run: |
-          mkdir -p geog
-          curl -fL --retry 5 --retry-delay 10 https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_high_res_mandatory.tar.gz | tar -xz -C geog
-          topo=$(find geog -maxdepth 4 -type d -name topo_gmted2010_30s | head -n1)
-          test -n "$topo" || { echo "WPS_GEOG extraction did not contain topo_gmted2010_30s"; exit 1; }
-          echo "GEOG_ROOT=$(dirname "$topo")" >> "$GITHUB_ENV"
-      - name: Run 500 m, five-hour WRF simulation
+          docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/scm1500m:latest
+      - name: Run 500 m, five-hour CM1 simulation
         env:
           LAT: ${{ steps.center.outputs.LAT }}
           LON: ${{ steps.center.outputs.LON }}
@@ -110,17 +103,15 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          GEOG_ROOT="$(realpath "$GEOG_ROOT")"
-          echo "Using WPS geography directory: $GEOG_ROOT"
-          rm -f /tmp/swrf500m_exit
+          rm -f /tmp/scm1500m_exit
           bash scripts/publish_live.sh & publisher=$!
           rc=0
           docker run --rm --ulimit stack=-1:-1 \
-            -v "$PWD":/work -v "$GEOG_ROOT":/geog:ro \
+            -v "$PWD":/work \
             -e LAT -e LON -e HALF_WIDTH_MI -e SOURCE -e MAX_DBZ \
-            ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/swrf500m:latest \
-            bash /work/scripts/run_swrf500m.sh || rc=$?
-          echo "$rc" > /tmp/swrf500m_exit
+            ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/scm1500m:latest \
+            bash /work/scripts/run_scm1500m.sh || rc=$?
+          echo "$rc" > /tmp/scm1500m_exit
           wait "$publisher" || true
           exit "$rc"
       - name: Prepare artifact files with portable filenames
@@ -151,7 +142,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: swrf500m-forecast-${{ github.run_number }}
+          name: scm1500m-forecast-${{ github.run_number }}
           path: artifact_out/
           retention-days: 14
           if-no-files-found: ignore
