@@ -115,6 +115,14 @@ echo "== running WRFDA radar assimilation"
 export LAT LON CYCLE DX E_WE E_SN E_VERT SF_SURFACE_PHYSICS NUM_SOIL_LAYERS
 bash "$REPO/scripts/run_wrfda_radar.sh"
 
+# Preserve concise assimilation diagnostics for the live publisher and artifact.
+mkdir -p "$OUT/radar"
+cp "$RUN/radar/sites.json" "$OUT/radar/" 2>/dev/null || true
+cp "$RUN/radar/input/manifest.json" "$OUT/radar/" 2>/dev/null || true
+cp "$RUN/radar/output/ob.radar.report.json" "$OUT/radar/" 2>/dev/null || true
+cp "$RUN/radar/wrfda.log" "$OUT/radar/" 2>/dev/null || true
+cp "$RUN/radar/update_bc.log" "$OUT/radar/" 2>/dev/null || true
+
 NP=${NP:-4}
 mpirun -np "$NP" ./wrf.exe > wrf.log 2>&1 || true
 grep -q "SUCCESS COMPLETE WRF" rsl.error.0000 || { tail -n 100 rsl.error.0000; die "wrf.exe failed"; }
