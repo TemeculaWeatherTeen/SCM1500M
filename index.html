@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SCM1500M Live</title>
+<style>body{font:15px system-ui;background:#101827;color:#e8eef7;max-width:1000px;margin:auto;padding:18px}a{color:#7cc4ff}.status{padding:12px;background:#1c2a3d;border-radius:8px}iframe{width:100%;height:850px;border:0;background:#101827}</style>
+<h1>SCM1500M Live</h1><div class="status"><p id="stage">Loading status…</p><progress id="progress" max="100" value="0" style="width:100%"></progress><p id="detail"></p></div>
+<p><a href="status.json">status.json</a> · <a href="run_metadata.json">run metadata</a> · <a href="logs/cm1.log">CM1 log</a></p>
+<div id="viewer"></div><script>
+async function refresh(){try{const s=await(await fetch('status.json?'+Date.now())).json();document.getElementById('stage').textContent=s.stage;document.getElementById('progress').value=s.percent;document.getElementById('detail').textContent=s.percent+'% · '+s.reflectivity_frames+' reflectivity frames · '+s.updated_utc;if(s.reflectivity_frames){document.getElementById('viewer').innerHTML='<iframe src="reflectivity/index.html?'+Date.now()+'"></iframe>'}}catch(e){document.getElementById('stage').textContent='Waiting for first status update'}}refresh();setInterval(refresh,30000);
+</script></html>
