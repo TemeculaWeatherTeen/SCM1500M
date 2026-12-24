@@ -78,7 +78,7 @@ RUN set -eux; \
     ./compile -j "${BUILD_JOBS}" all_wrfvar > compile-wrfda.log 2>&1 || { tail -n 100 compile-wrfda.log; exit 1; }; \
     test -x var/build/da_wrfvar.exe; \
     test -x var/build/da_update_bc.exe; \
-    test -s /opt/WRFDA/var/run/be.dat.cv3; \
+    test -s /opt/WRFDA/var/run/be.dat.cv5; \
     sed -i 's|$(NETCDF)/lib -lnetcdff -lnetcdf|$(NETCDF)/lib -lnetcdff -lnetcdf -llapack -lblas|' var/gen_be_v3/makefile; \
     make -C var/gen_be_v3 > gen-be-build.log 2>&1 || { tail -n 100 gen-be-build.log; exit 1; }; \
     test -x var/gen_be_v3/gen_be_v3.exe; \
