@@ -123,11 +123,35 @@ jobs:
           echo "$rc" > /tmp/swrf500m_exit
           wait "$publisher" || true
           exit "$rc"
+      - name: Prepare artifact files with portable filenames
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+
+          source = Path("out")
+          target = Path("artifact_out")
+          if target.exists():
+              shutil.rmtree(target)
+          target.mkdir(parents=True, exist_ok=True)
+
+          if source.exists():
+              for item in source.rglob("*"):
+                  relative = item.relative_to(source)
+                  safe_relative = Path(*(part.replace(":", "-") for part in relative.parts))
+                  destination = target / safe_relative
+                  if item.is_dir():
+                      destination.mkdir(parents=True, exist_ok=True)
+                  elif item.is_file():
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(item, destination)
+          PY
       - name: Upload forecast output
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: swrf500m-forecast-${{ github.run_number }}
-          path: out/
+          path: artifact_out/
           retention-days: 14
           if-no-files-found: ignore
