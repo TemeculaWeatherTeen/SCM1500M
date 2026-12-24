@@ -21,10 +21,20 @@ Times are UTC. The optional square half-width is the distance from the center to
 
 ## Enable the model pipeline
 
-1. Run **build-wrf-image** in Actions. This compiles WRF 4.7.1 and WPS and publishes `ghcr.io/temeculaweatherteen/swrf500m:latest`. The first build is large and can take a long time.
+1. Run **build-wrf-image** in Actions. During the CM1 transition, this image compiles WRF 4.7.1, WPS, WRFDA, and NCAR CM1 21.1, then publishes `ghcr.io/temeculaweatherteen/swrf500m:latest`. CM1 is installed at `/opt/CM1/bin/cm1.exe`; its runtime support files are under `/opt/CM1/share/`. The forecast still runs WRF at this stage. The first build is large and can take a long time.
 2. Ensure the package is available to Actions in this repository. The forecast workflow uses `packages: read`.
 3. Run **Deploy scheduler website** once if Pages has not been deployed yet.
 4. Run **schedule** manually once to verify it can read the schedule and dispatch permissions. Normal polling then runs every five minutes.
+
+## CM1 core migration status
+
+The CM1 migration is being done in stages so the operational WRF forecast is not broken prematurely.
+
+- **Stage 1 — container build:** compile the official NCAR CM1 21.1 source with GNU Fortran, MPI, and NetCDF output support. The executable is installed at `/opt/CM1/bin/cm1.exe`.
+- **Current runtime:** WRF/WPS/WRFDA remain the active forecast path. Adding CM1 to the image does not yet change storm detection, initialization, assimilation, or forecast output.
+- **Next stages:** create and validate an HRRR-to-CM1 atmospheric-state and lateral-boundary converter; add a CM1 run driver and CM1 output processing; then test radar/data assimilation with a CM1-compatible method before switching the production forecast over.
+
+Do not remove WRF or WRFDA until CM1 can complete a real-data test case and produce validated output through the existing live publisher.
 
 ## Workflow behavior
 
