@@ -12,6 +12,16 @@ die(){ echo "FATAL: $*" >&2; exit 1; }
 [[ -x "$WRFDA_DIR/var/build/da_wrfvar.exe" ]] || die "da_wrfvar.exe missing"
 [[ -x "$WRFDA_DIR/var/build/da_update_bc.exe" ]] || die "da_update_bc.exe missing; rebuild image"
 mkdir -p "$RADAR_DIR/input" "$RADAR_DIR/output" "$RADAR_DIR/work"
+publish_diagnostics() {
+  local dest="$REPO/out/radar"
+  mkdir -p "$dest"
+  for file in "$RADAR_DIR/sites.json" "$RADAR_DIR/input/manifest.json" \
+      "$RADAR_DIR/output/ob.radar.report.json" "$RADAR_DIR/wrfda.log" \
+      "$RADAR_DIR/update_bc.log" "$RADAR_DIR/rsl.out.0000" "$RADAR_DIR/rsl.error.0000"; do
+    [[ ! -s "$file" ]] || cp "$file" "$dest/"
+  done
+}
+trap publish_diagnostics EXIT
 cd "$RADAR_DIR"
 echo "== selecting nearby WSR-88D sites for $LAT,$LON"
 python3 "$REPO/scripts/select_radar_sites.py" --lat "$LAT" --lon "$LON" --count 4 --max-range-km 230 --output "$RADAR_DIR/sites.json"
