@@ -37,7 +37,7 @@ def list_day(site: str, day: dt.date) -> list[dict]:
         if token:
             params["continuation-token"] = token
         url = BUCKET + "?" + urllib.parse.urlencode(params)
-        request = urllib.request.Request(url, headers={"User-Agent": "SCWRF-NEXRAD/1.0"})
+        request = urllib.request.Request(url, headers={"User-Agent": "SWRF500M-NEXRAD/1.0"})
         with urllib.request.urlopen(request, timeout=45) as response:
             root = ET.fromstring(response.read())
         ns = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
@@ -64,7 +64,7 @@ def list_day(site: str, day: dt.date) -> list[dict]:
 def download(obj: dict, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     url = BUCKET + urllib.parse.quote(obj["key"], safe="/")
-    request = urllib.request.Request(url, headers={"User-Agent": "SCWRF-NEXRAD/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "SWRF500M-NEXRAD/1.0"})
     temporary = destination.with_suffix(destination.suffix + ".part")
     try:
         with urllib.request.urlopen(request, timeout=120) as response, temporary.open("wb") as out:
