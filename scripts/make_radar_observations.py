@@ -256,7 +256,7 @@ def main() -> int:
             "4.7 radar reader before any assimilation experiment."
         ),
     }
-    report_path = args.output.with_suffix(".report.json")
+    report_path = args.output.with_name(args.output.name + ".report.json")
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     LOG.info("Wrote %s", args.output)
     LOG.info("WRFDA writer statistics: %s", stats)
