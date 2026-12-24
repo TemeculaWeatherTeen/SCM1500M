@@ -27,7 +27,7 @@ jobs:
           html = Path("docs/index.html").read_text()
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert scripts, "No scheduler JavaScript found"
-          Path("/tmp/scheduler.js").write_text("\\n".join(scripts))
+          Path("/tmp/scheduler.js").write_text("\n".join(scripts))
           PY
           node --check /tmp/scheduler.js
       - name: Shell syntax
