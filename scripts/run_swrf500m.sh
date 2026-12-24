@@ -109,8 +109,12 @@ render "$REPO/config/namelist.input.template" namelist.input
 mpirun -np 1 ./real.exe > real.log 2>&1 || true
 grep -q "SUCCESS COMPLETE REAL_EM INIT" rsl.error.0000 || { tail -n 80 rsl.error.0000; die "real.exe failed"; }
 
-# This is a forecast initialized from HRRR. MRMS selects the location but is not
-# assimilated into the initial conditions in this first implementation.
+# Assimilate nearby NEXRAD Level II radial velocity AND reflectivity into
+# the HRRR-derived WRF initial state before starting the storm-scale forecast.
+echo "== running WRFDA radar assimilation"
+export LAT LON CYCLE DX E_WE E_SN E_VERT SF_SURFACE_PHYSICS NUM_SOIL_LAYERS
+bash "$REPO/scripts/run_wrfda_radar.sh"
+
 NP=${NP:-4}
 mpirun -np "$NP" ./wrf.exe > wrf.log 2>&1 || true
 grep -q "SUCCESS COMPLETE WRF" rsl.error.0000 || { tail -n 100 rsl.error.0000; die "wrf.exe failed"; }
@@ -127,7 +131,7 @@ cat > "$OUT/run_metadata.json" <<EOF
   "grid_spacing_m": $DX,
   "grid_points": [$E_WE, $E_SN],
   "forecast_hours": 5,
-  "location_source": "${SOURCE:-unspecified}",
+  "location_source": "${SOURCE:-unspecified}",\n  "radar_assimilation": "WRFDA 3DVAR reflectivity and radial velocity",\n  "radar_sites_file": "run/radar/sites.json",
   "mrms_max_dbz": "${MAX_DBZ:-}"
 }
 EOF
