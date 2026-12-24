@@ -31,7 +31,7 @@ jobs:
           PY
           node --check /tmp/scheduler.js
       - name: Shell syntax
-        run: bash -n scripts/lib.sh scripts/run_swrf500m.sh scripts/run_wrfda_radar.sh scripts/run_gen_be_cv5.sh scripts/publish_live.sh
+        run: bash -n scripts/run_scm1500m.sh scripts/publish_live.sh
       - name: Validate schedule YAML
         run: |
           python -m pip install --disable-pip-version-check PyYAML
