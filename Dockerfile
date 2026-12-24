@@ -3,6 +3,7 @@ FROM ubuntu:22.04
 
 ARG WRF_VERSION=4.7.1
 ARG WPS_VERSION=4.7.0
+ARG CM1_VERSION=21.1
 ARG BUILD_JOBS=4
 
 ENV DEBIAN_FRONTEND=noninteractive TZ=UTC
@@ -94,6 +95,22 @@ RUN set -eux; \
     /opt/radar-venv/bin/python -c 'import radarx, xradar, xarray, netCDF4; print("Radar stack OK", xarray.__version__)'; \
     find /opt/WRFDA \( -name '*.o' -o -name '*.a' -o -name '*.mod' \) -delete; \
     rm -rf /opt/WRFDA/test /opt/WRFDA/doc /opt/WRFDA/.git
+
+# Build NCAR CM1 alongside WRF during the transition. Keep WRF available until
+# the CM1 initialization/boundary-condition converter and forecast driver are validated.
+RUN set -eux; \
+    git clone --depth 1 --branch "${CM1_VERSION}" https://github.com/NCAR/CM1.git /opt/CM1-src; \
+    cd /opt/CM1-src/src; \
+    make clean; \
+    make -j"${BUILD_JOBS}" FC=mpif90 USE_MPI=true USE_NETCDF=true NETCDFBASE=/opt/netcdf; \
+    test -x /opt/CM1-src/run/cm1.exe; \
+    mkdir -p /opt/CM1/bin /opt/CM1/share; \
+    install -m 0755 /opt/CM1-src/run/cm1.exe /opt/CM1/bin/cm1.exe; \
+    cp /opt/CM1-src/run/LANDUSE.TBL /opt/CM1/share/; \
+    cp /opt/CM1-src/run/namelist.input /opt/CM1/share/namelist.input.example; \
+    ldd /opt/CM1/bin/cm1.exe; \
+    /usr/bin/file /opt/CM1/bin/cm1.exe; \
+    rm -rf /opt/CM1-src/.git /opt/CM1-src/src/*.o /opt/CM1-src/src/*.f90 /opt/CM1-src/src/*.mod
 
 # mpirun as root inside a container; no ptrace for CMA; allow np > detected slots.
 ENV OMPI_ALLOW_RUN_AS_ROOT=1 \
