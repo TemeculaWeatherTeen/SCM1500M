@@ -141,7 +141,7 @@ cat > "$OUT/run_metadata.json" <<EOF
   "forecast_hours": 5,
   "location_source": "${SOURCE:-unspecified}",
   "radar_assimilation": "WRFDA 3DVAR reflectivity and radial velocity",
-  "radar_sites_file": "run/radar/sites.json",
+  "radar_sites_file": "radar/sites.json",
   "mrms_max_dbz": "${MAX_DBZ:-}"
 }
 EOF
