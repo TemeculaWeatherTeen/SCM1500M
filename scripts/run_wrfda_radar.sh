@@ -38,7 +38,7 @@ grep -q '^TOTAL NUMBER = *[1-9]' "$RADAR_DIR/output/ob.radar" || die "ob.radar h
 WORK="$RADAR_DIR/work"
 rm -rf "$WORK"; mkdir -p "$WORK"
 cp -a "$WRFDA_DIR/run/." "$WORK/"
-cp "$WRFDA_DIR/var/run/be.dat.cv3" "$WORK/be.dat"
+cp "$WRFDA_DIR/var/run/be.dat.cv5" "$WORK/be.dat"
 cp "$WRFDA_DIR/var/build/da_wrfvar.exe" "$WORK/"
 cp "$WRFDA_DIR/var/build/da_update_bc.exe" "$WORK/"
 cp "$WRF_DIR/wrfinput_d01" "$WORK/fg"
@@ -67,6 +67,7 @@ text=f"""&wrfvar1
  use_radarobs = .true.,
  use_radar_rv = .true.,
  use_radar_rf = .true.,
+ radar_rf_opt = 1,
  use_radar_rhv = .false.,
  use_radar_rqv = .false.,
 /
@@ -78,7 +79,7 @@ text=f"""&wrfvar1
  orthonorm_gradient = .true.,
 /
 &wrfvar7
- cv_options = 3,
+ cv_options = 5,
  cloud_cv_options = 1,
 /
 &wrfvar8
