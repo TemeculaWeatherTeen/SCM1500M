@@ -139,7 +139,9 @@ cat > "$OUT/run_metadata.json" <<EOF
   "grid_spacing_m": $DX,
   "grid_points": [$E_WE, $E_SN],
   "forecast_hours": 5,
-  "location_source": "${SOURCE:-unspecified}",\n  "radar_assimilation": "WRFDA 3DVAR reflectivity and radial velocity",\n  "radar_sites_file": "run/radar/sites.json",
+  "location_source": "${SOURCE:-unspecified}",
+  "radar_assimilation": "WRFDA 3DVAR reflectivity and radial velocity",
+  "radar_sites_file": "run/radar/sites.json",
   "mrms_max_dbz": "${MAX_DBZ:-}"
 }
 EOF
