@@ -93,7 +93,9 @@ def main() -> int:
 
     if args.window_minutes < 1 or args.window_minutes > 120:
         parser.error("--window-minutes must be between 1 and 120")
-    sites = tuple(dict.fromkeys(site.upper() for site in (args.sites or [])))\n    if not sites:\n        parser.error("provide at least one radar site with --sites")
+    sites = tuple(dict.fromkeys(site.upper() for site in (args.sites or [])))
+    if not sites:
+        parser.error("provide at least one radar site with --sites")
     if any(not re.fullmatch(r"[A-Z]{4}", site) for site in sites):
         parser.error("each radar site must be a four-letter ID")
 
