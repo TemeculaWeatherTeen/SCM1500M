@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive TZ=UTC
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential gfortran csh tcsh m4 perl file curl git ca-certificates tzdata \
       libnetcdf-dev libnetcdff-dev netcdf-bin \
-      libopenmpi-dev openmpi-bin \
+      libopenmpi-dev openmpi-bin liblapack-dev libblas-dev \
       python3 python3-pip python3-numpy python3-matplotlib python3-netcdf4 software-properties-common \
  && rm -rf /var/lib/apt/lists/*
 
@@ -78,7 +78,17 @@ RUN set -eux; \
     ./compile -j "${BUILD_JOBS}" all_wrfvar > compile-wrfda.log 2>&1 || { tail -n 100 compile-wrfda.log; exit 1; }; \
     test -x var/build/da_wrfvar.exe; \
     test -x var/build/da_update_bc.exe; \
-    test -s /opt/WRF/var/run/be.dat.cv3; \
+    test -s /opt/WRFDA/var/run/be.dat.cv3; \
+    sed -i 's|$(NETCDF)/lib -lnetcdff -lnetcdf|$(NETCDF)/lib -lnetcdff -lnetcdf -llapack -lblas|' var/gen_be_v3/makefile; \
+    make -C var/gen_be_v3 > gen-be-build.log 2>&1 || { tail -n 100 gen-be-build.log; exit 1; }; \
+    test -x var/gen_be_v3/gen_be_v3.exe; \
+    gfortran -O2 -fconvert=big-endian -o var/gen_be_v3/combine_be_cv5.exe var/gen_be_v3/util/combine_be_cv5.f90; \
+    test -x var/gen_be_v3/combine_be_cv5.exe; \
+    mkdir -p /opt/WRFDA/gen_be_cv5; \
+    cp var/gen_be_v3/gen_be_v3.exe var/gen_be_v3/combine_be_cv5.exe /opt/WRFDA/gen_be_cv5/; \
+    cp var/gen_be_v3/README.gen_be_v3 /opt/WRFDA/gen_be_cv5/; \
+    cp var/gen_be_v3/util/combine_be_cv5.f90 /opt/WRFDA/gen_be_cv5/; \
+
     /opt/radar-venv/bin/python -m pip install --upgrade pip; \
     /opt/radar-venv/bin/python -m pip install --no-cache-dir -r /tmp/requirements-radar.txt; \
     /opt/radar-venv/bin/python -c 'import radarx, xradar, xarray, netCDF4; print("Radar stack OK", xarray.__version__)'; \
