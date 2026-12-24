@@ -65,13 +65,17 @@ def main():
         return 1000.0 * max(q, 0) / (1 - q)
 
     psfc, zsfc = data[("PRES", "surface")], data[("HGT", "surface")]
-    levels = sorted((int(l.split()[0]) for v, l in data if v == "TMP" and l.endswith(" mb")), reverse=True)
+    # Labels can be decimal ("1013.2 mb"). Use only levels that have all five fields.
+    need = ("HGT", "TMP", "SPFH", "UGRD", "VGRD")
+    levels = sorted((l for v, l in data if v == "TMP" and l.endswith(" mb")
+                     and all((n, l) in data for n in need)),
+                    key=lambda l: float(l.split()[0]), reverse=True)
     prof = []
     u10, v10 = rotate(data[("UGRD", "10 m above ground")], data[("VGRD", "10 m above ground")])
     prof.append((10.0, theta(data[("TMP", "2 m above ground")], psfc),
                  mixing(data[("SPFH", "2 m above ground")]), u10, v10))
-    for p in levels:
-        l = f"{p} mb"
+    for l in levels:
+        p = float(l.split()[0])
         z = data[("HGT", l)] - zsfc
         if p * 100 >= psfc or z <= prof[-1][0] + 20:
             continue
