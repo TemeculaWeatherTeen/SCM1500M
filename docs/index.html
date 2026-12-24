@@ -41,6 +41,39 @@ button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:10px;flex-wrap
 </div>
 <p class="note">Times are entered in UTC. An area override uses latitude/longitude and the square's half-width (distance from its center to each edge); without an override, the forecast uses the MRMS 50 dBZ CONUS maximum.</p>
 <div id="status" role="status" aria-live="polite"></div>
+
+<style>
+.live-nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.live-nav a{color:#9ccfff;text-decoration:none;border:1px solid var(--line);padding:8px 12px;border-radius:8px;background:var(--panel)}
+.live-panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}.live-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.live-grid{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px}.live-map{width:100%;display:block;background:#0b1423;border:1px solid var(--line);border-radius:8px;min-height:180px;object-fit:contain}
+.live-meta{color:var(--muted);font-size:13px;white-space:pre-line}.live-controls{display:flex;align-items:center;gap:10px;margin:12px 0}.live-controls input{flex:1}
+.live-files a{display:block;color:#9ccfff;padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.live-pill{display:inline-block;border-radius:20px;padding:3px 9px;background:#26364d;font-size:12px}
+@media(max-width:680px){.live-grid{grid-template-columns:1fr}}
+</style>
+<nav class="live-nav"><a href="#scheduler">Scheduler</a><a href="#live-data">Live Model Data</a></nav><div id="scheduler"></div>
+<section class="live-panel" id="live-data">
+ <div class="live-head"><div><h2 style="font-size:19px;margin:0">Live Model Data</h2><p class="note" style="margin:4px 0 0">Automatically checks the live branch for new model output.</p></div><span class="live-pill" id="live-state">Connecting…</span></div>
+ <p id="live-status" class="note">Waiting for the first published run.</p>
+ <div class="live-grid"><div><img id="live-image" class="live-map" alt="Latest SWRF500M simulated composite reflectivity" hidden><div id="live-empty" class="live-map" style="padding:35px 12px;text-align:center;color:var(--muted)">No reflectivity frames published yet.</div>
+ <div class="live-controls"><button id="live-prev" type="button">◀</button><input id="live-frame" type="range" min="0" max="0" value="0" disabled><button id="live-next" type="button">▶</button></div><div id="live-frame-label" class="live-meta">No model frames available</div></div>
+ <div><h3 style="font-size:15px;margin:0 0 8px">Run information</h3><div id="live-run-meta" class="live-meta">Waiting for run metadata…</div><h3 style="font-size:15px;margin:16px 0 8px">Published files</h3><div id="live-files" class="live-files live-meta"><span>Waiting for files…</span></div></div></div>
+ <p class="note">Refreshes every 30 seconds. Reflectivity images are generated from WRF output; MRMS selects the storm location but is not assimilated into the model.</p>
+</section>
+<script>
+(() => {
+ const base="https://raw.githubusercontent.com/TemeculaWeatherTeen/SWRF500M/live/";
+ const statusEl=document.getElementById("live-status"),stateEl=document.getElementById("live-state"),image=document.getElementById("live-image"),empty=document.getElementById("live-empty"),slider=document.getElementById("live-frame"),label=document.getElementById("live-frame-label"),meta=document.getElementById("live-run-meta"),files=document.getElementById("live-files");let frames=[];
+ const link=(name,path)=>{const a=document.createElement("a");a.href=base+path;a.textContent=name;a.target="_blank";a.rel="noopener";return a};
+ async function get(path){const r=await fetch(base+path+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(path+" unavailable ("+r.status+")");return r.json()}
+ function showFrame(){if(!frames.length)return;const f=frames[Number(slider.value)];image.src=base+"reflectivity/"+encodeURIComponent(f.image);image.hidden=false;empty.hidden=true;label.textContent=(f.utc||"Unknown UTC")+" · Frame "+(Number(slider.value)+1)+" of "+frames.length}
+ async function refresh(){try{const s=await get("status.json");stateEl.textContent=s.stage||"Online";statusEl.textContent=(s.percent??0)+"% complete · "+(s.reflectivity_frames??0)+" reflectivity frames · Updated "+(s.updated_utc||"unknown");
+ let m=null;try{m=await get("run_metadata.json")}catch(e){}if(m)meta.textContent="HRRR cycle: "+(m.cycle_utc||"—")+"Z\nCenter: "+m.center_lat+", "+m.center_lon+"\nGrid: "+m.grid_spacing_m+" m · "+(m.grid_points||[]).join(" × ")+" points\nForecast: "+m.forecast_hours+" hours\nLocation source: "+(m.location_source||"—");
+ try{const d=await get("reflectivity/frames.json");frames=d.frames||[];slider.max=Math.max(0,frames.length-1);slider.disabled=!frames.length;if(frames.length){slider.value=frames.length-1;showFrame()}else{image.hidden=true;empty.hidden=false;label.textContent="No model frames available"}}catch(e){frames=[];image.hidden=true;empty.hidden=false;label.textContent="No reflectivity frames published yet"}
+ files.replaceChildren(link("status.json","status.json"),link("run_metadata.json","run_metadata.json"),link("frames.json","reflectivity/frames.json"),link("WRF error log","logs/rsl.error.0000"),link("WRF standard log","logs/wrf.log"));
+ }catch(e){stateEl.textContent="Waiting";statusEl.textContent="Live branch has not published data yet. "+e.message}}
+ slider.addEventListener("input",showFrame);document.getElementById("live-prev").addEventListener("click",()=>{if(frames.length){slider.value=Math.max(0,Number(slider.value)-1);showFrame()}});document.getElementById("live-next").addEventListener("click",()=>{if(frames.length){slider.value=Math.min(frames.length-1,Number(slider.value)+1);showFrame()}});refresh();setInterval(refresh,30000);
+})();
+</script>
 </main>
 <template id="entry-template">
 <article class="entry">
